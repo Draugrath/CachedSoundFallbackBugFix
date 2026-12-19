@@ -18,26 +18,31 @@ namespace Cache
 
 	void Install()
 	{
-		if (REL::Module::IsVR()) {
-			logger::warn("VR is not supported; nothing changed");
-			return;
+		constexpr std::array<int, 19> kPattern{ 0x48, 0x0B, 0xD0, 0x89, 0x4C, 0x24, 0x20, 0x44, 0x8B, -1, 0x58, 0x44, 0x8B, -1, 0x54, -1, 0x8B, -1, 0xE8 };
+
+		const auto text = REL::Module::get().segment(REL::Segment::textx);
+		const auto* const begin = reinterpret_cast<const std::uint8_t*>(text.pointer());
+		const std::size_t size = text.size();
+		std::uintptr_t    found = 0;
+		int               count = 0;
+		for (std::size_t i = 0; i + kPattern.size() + 4 <= size; ++i) {
+			bool match = true;
+			for (std::size_t k = 0; k < kPattern.size() && match; ++k) {
+				match = kPattern[k] < 0 || begin[i + k] == kPattern[k];
+			}
+			if (match) {
+				found = reinterpret_cast<std::uintptr_t>(begin + i + kPattern.size() - 1);
+				++count;
+			}
 		}
-
-		const REL::Relocation<std::uintptr_t> site{ REL::RelocationID(66462, 67726), REL::Relocate(0x144, 0x145) };
-		const REL::Relocation<std::uintptr_t> find{ REL::RelocationID(66474, 67738) };
-
-		const auto address = site.address();
-		const auto* bytes = reinterpret_cast<const std::uint8_t*>(address);
-		std::int32_t rel = 0;
-		std::memcpy(&rel, bytes + 1, sizeof(rel));
-		if (bytes[0] != 0xE8 || address + 5 + rel != find.address()) {
-			logger::error("Unexpected code at the cache lookup; fallback fix not installed");
+		if (count != 1) {
+			logger::error("Cache lookup found {} times (1 expected); fallback fix not installed", count);
 			return;
 		}
 
 		SKSE::AllocTrampoline(14);
-		g_find = SKSE::GetTrampoline().write_call<5>(address, FindThunk);
-		logger::info("Fallback fix installed: a sound only reuses its own cached file");
+		g_find = SKSE::GetTrampoline().write_call<5>(found, FindThunk);
+		logger::info("Fallback fix installed at offset {:X}: a sound only reuses its own cached file", found - REL::Module::get().base());
 	}
 
 	void ApplyLimits()
@@ -45,6 +50,18 @@ namespace Cache
 		auto* manager = RE::BSAudioManager::GetSingleton();
 		if (!manager) {
 			logger::error("No audio manager; cache sizes unchanged");
+			return;
+		}
+
+		auto* const ini = RE::INISettingCollection::GetSingleton();
+		const auto  read = [ini](const char* a_name) -> std::int64_t {
+			auto* const setting = ini ? ini->GetSetting(a_name) : nullptr;
+			return setting ? static_cast<std::int64_t>(setting->data.u) : -1;
+		};
+		if (read("uMaxSizeForCachedSound:Audio") != manager->maxSizeForCachedSound ||
+			read("uiInitialCacheSize:Audio") != manager->maxCacheSize ||
+			read("uiMaxAudioCacheSize:Audio") != manager->maxAudioCacheSize) {
+			logger::error("Audio manager does not match the game's audio settings; cache sizes unchanged");
 			return;
 		}
 

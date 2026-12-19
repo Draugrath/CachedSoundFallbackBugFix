@@ -8,7 +8,7 @@ endif()
 
 set(PLUGIN_AUTHOR "Draugrath")
 set(PLUGIN_COPYRIGHT "Copyright © 2026 ${PLUGIN_AUTHOR}.")
-set(PLUGIN_DESCRIPTION "Cached Sound Fallback Bug Fix for Skyrim SE and AE: the right sound plays the first time, with a bigger sound cache.")
+set(PLUGIN_DESCRIPTION "Cached Sound Fallback Bug Fix for Skyrim SE, AE and VR: the right sound plays the first time, with a bigger sound cache.")
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
