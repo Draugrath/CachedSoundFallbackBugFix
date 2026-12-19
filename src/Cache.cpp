@@ -42,7 +42,7 @@ namespace Cache
 
 		SKSE::AllocTrampoline(14);
 		g_find = SKSE::GetTrampoline().write_call<5>(found, FindThunk);
-		logger::info("Fallback fix installed at offset {:X}: a sound only reuses its own cached file", found - REL::Module::get().base());
+		logger::info("Fallback fix installed: a sound only reuses its own cached file");
 	}
 
 	void ApplyLimits()
@@ -50,18 +50,6 @@ namespace Cache
 		auto* manager = RE::BSAudioManager::GetSingleton();
 		if (!manager) {
 			logger::error("No audio manager; cache sizes unchanged");
-			return;
-		}
-
-		auto* const ini = RE::INISettingCollection::GetSingleton();
-		const auto  read = [ini](const char* a_name) -> std::int64_t {
-			auto* const setting = ini ? ini->GetSetting(a_name) : nullptr;
-			return setting ? static_cast<std::int64_t>(setting->data.u) : -1;
-		};
-		if (read("uMaxSizeForCachedSound:Audio") != manager->maxSizeForCachedSound ||
-			read("uiInitialCacheSize:Audio") != manager->maxCacheSize ||
-			read("uiMaxAudioCacheSize:Audio") != manager->maxAudioCacheSize) {
-			logger::error("Audio manager does not match the game's audio settings; cache sizes unchanged");
 			return;
 		}
 
